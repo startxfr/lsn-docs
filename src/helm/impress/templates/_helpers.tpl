@@ -588,3 +588,26 @@ spec:
   {{- end }}
   wildcardPolicy: None
 {{- end }}
+
+{{/*
+"true" when `/media/` is served by the media proxy of the chart: the media ingress is on, and `mediaProxy.enabled` is
+true, or unset while running for OpenShift.
+Requires top level scope
+*/}}
+{{- define "impress.mediaProxy" -}}
+{{- if .Values.ingressMedia.enabled -}}
+{{- $enabled := .Values.mediaProxy.enabled -}}
+{{- if kindIs "invalid" $enabled -}}
+{{- include "impress.openshift" . -}}
+{{- else if $enabled -}}
+true
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Name of the media proxy resources
+*/}}
+{{- define "impress.mediaProxy.fullname" -}}
+{{- printf "%s-media-proxy" (include "impress.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}

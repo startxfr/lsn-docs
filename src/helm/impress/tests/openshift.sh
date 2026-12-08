@@ -33,6 +33,17 @@ count "true: superuser job with credentials" 1 '^  name: d-docs-backend-createsu
   --set backend.envVars.DJANGO_SUPERUSER_EMAIL=a@b.c --set backend.envVars.DJANGO_SUPERUSER_PASSWORD=x
 count "true: no TLS Secret needed"          0 'secretName' --set openshift=true "${hosts[@]}"
 count "true: no redirects nor PostHog Ingress" 0 '^kind: Ingress$' --set openshift=true --set ingressRedirects.enabled=true --set posthog.ingress.enabled=true --set posthog.ingressAssets.enabled=true
+# media proxy (ADR-0013)
+media=(--set ingressMedia.enabled=true --set ingressMedia.host=h.example.com --set mediaProxy.s3.bucket=b)
+count "true: media proxy Deployment rendered"      1 '^kind: Deployment$' --set openshift=true "${media[@]}" --show-only templates/media_proxy.yaml
+count "true: /media/ Route goes to the proxy"      1 '^    name: d-docs-media-proxy$' --set openshift=true "${media[@]}" --show-only templates/routes.yaml
+count "true: no ExternalName media Service"        0 'type: ExternalName' --set openshift=true "${media[@]}"
+count "false: no media proxy by default"           0 'media-proxy' --set openshift=false "${media[@]}"
+count "false: regex media path kept"               1 'path: "/media/\(\.\*\)"' --set openshift=false "${media[@]}"
+count "false + mediaProxy.enabled: prefix path to the proxy" 1 'path: "/media/"$' --set mediaProxy.enabled=true "${media[@]}"
+count "proxy follows the bucket and the S3 host"   1 'rewrite \^/media/\(\.\*\)\$ /bkt/\$1 break;' --set openshift=true --set ingressMedia.enabled=true --set ingressMedia.host=h --set mediaProxy.s3.bucket=bkt --show-only templates/media_proxy.yaml
+if helm template d "$chart" --set openshift=true --set ingressMedia.enabled=true --set ingressMedia.host=h >/dev/null 2>&1; then
+  ko "true + media without bucket must fail"; else ok "true + media without bucket fails"; fi
 # auto follows the cluster
 count "auto: Ingress without the Route API" 4 '^kind: Ingress$' --set openshift=auto "${hosts[@]}"
 count "auto: Routes with the Route API"    11 '^kind: Route$'   --set openshift=auto --api-versions route.openshift.io/v1 "${hosts[@]}"

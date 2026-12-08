@@ -2,6 +2,7 @@
 OpenShift: a Route in place of each Ingress (`openshift: true`, or `auto` on a cluster serving route.openshift.io/v1).
 The router terminates TLS (route.tls), needs no TLS Secret and ignores the nginx annotations, so nothing here depends
 on an ingress controller. Route paths are prefixes, as the Ingress ones.
+The media Route goes to the media proxy (media_proxy.yaml): the ExternalName Service of the nginx mode cannot be routed.
 Not rendered: the redirects and PostHog Ingresses (no router equivalent).
 */ -}}
 {{- if include "impress.openshift" . -}}
@@ -37,6 +38,12 @@ Not rendered: the redirects and PostHog Ingresses (no router equivalent).
 {{- range $j, $path := $.Values.ingressCollaborationApi.paths | default (list $.Values.ingressCollaborationApi.path) }}
 {{ include "impress.route" (dict "root" $ "name" (printf "collab-%d%s" $j (ternary "" (printf "-h%d" $h) (eq $h 0))) "host" $host "path" $path "service" $yhub) }}
 {{- end }}
+{{- end }}
+{{- end }}
+{{- if include "impress.mediaProxy" . -}}
+{{- range $i, $host := concat (list .Values.ingressMedia.host) .Values.ingressMedia.hosts | compact | uniq }}
+{{- $sfx := ternary "" (printf "-h%d" $i) (eq $i 0) }}
+{{ include "impress.route" (dict "root" $ "name" (printf "media%s" $sfx) "host" $host "path" "/media/" "service" (include "impress.mediaProxy.fullname" $)) }}
 {{- end }}
 {{- end }}
 {{- if .Values.ingressMetrics.enabled -}}
