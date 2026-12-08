@@ -52,12 +52,14 @@ spec:
           args:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          {{- if or $envVars .Values.jwtKeys.enabled }}
+          {{- $oidcEnv := include "impress.oidc.env" . }}
+          {{- if or $envVars .Values.jwtKeys.enabled $oidcEnv }}
           env:
             {{- $envVars | indent 12 }}
             {{- if .Values.jwtKeys.enabled }}
             {{- include "impress.jwtKeys.backendEnv" . | nindent 12 }}
             {{- end }}
+            {{- $oidcEnv | nindent 12 }}
           {{- end }}
           {{- if .Values.backend.envFrom }}
           envFrom:

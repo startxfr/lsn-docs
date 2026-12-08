@@ -42,12 +42,14 @@ items:
                   imagePullPolicy: {{ ($.Values.backend.image | default dict).pullPolicy | default $.Values.image.pullPolicy }}
                   args:
                     {{- toYaml .command | nindent 22 }}
-                  {{- if or $envVars $.Values.jwtKeys.enabled }}
+                  {{- $oidcEnv := include "impress.oidc.env" $ }}
+                  {{- if or $envVars $.Values.jwtKeys.enabled $oidcEnv }}
                   env:
                     {{- $envVars | indent 22 }}
                     {{- if $.Values.jwtKeys.enabled }}
                     {{- include "impress.jwtKeys.backendEnv" $ | nindent 22 }}
                     {{- end }}
+                    {{- $oidcEnv | nindent 22 }}
                   {{- end }}
                   {{- if $.Values.backend.envFrom }}
                   envFrom:

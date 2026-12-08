@@ -44,6 +44,18 @@ count "false + mediaProxy.enabled: prefix path to the proxy" 1 'path: "/media/"$
 count "proxy follows the bucket and the S3 host"   1 'rewrite \^/media/\(\.\*\)\$ /bkt/\$1 break;' --set openshift=true --set ingressMedia.enabled=true --set ingressMedia.host=h --set mediaProxy.s3.bucket=bkt --show-only templates/media_proxy.yaml
 if helm template d "$chart" --set openshift=true --set ingressMedia.enabled=true --set ingressMedia.host=h >/dev/null 2>&1; then
   ko "true + media without bucket must fail"; else ok "true + media without bucket fails"; fi
+# oidc preset
+oidc=(--set oidc.preset=keycloak --set oidc.issuer=https://kc.example.com/realms/docs --show-only templates/backend_deployment.yaml)
+count "oidc none: no OIDC variable"               0 'name: "OIDC_' --show-only templates/backend_deployment.yaml
+count "oidc keycloak: endpoints and scopes"       9 'name: "OIDC_(OP_[A-Z]+_ENDPOINT|RP_SCOPES|RP_SIGN_ALGO|USERINFO_[A-Z_]+)"' "${oidc[@]}"
+count "oidc keycloak: auth endpoint from the issuer" 1 'value: "https://kc.example.com/realms/docs/protocol/openid-connect/auth"' "${oidc[@]}"
+count "oidc keycloak: internalIssuer for token, userinfo, JWKS" 3 'value: "http://kc:8080/realms/docs/protocol/openid-connect/' "${oidc[@]}" --set oidc.internalIssuer=http://kc:8080/realms/docs
+count "oidc proconnect: acr_values"               1 'eidas1' --set oidc.preset=proconnect --set oidc.issuer=https://pc.example.com --show-only templates/backend_deployment.yaml
+count "oidc: a backend envVar wins over the preset" 1 'name: "OIDC_RP_SCOPES"' "${oidc[@]}" --set backend.envVars.OIDC_RP_SCOPES=custom
+count "oidc: client credentials from the Secret"  2 'name: app-oidc$' "${oidc[@]}" --set oidc.existingSecret=app-oidc
+count "oidc: also in the Celery worker and jobs"   1 'name: "OIDC_RP_CLIENT_ID"' --set oidc.preset=keycloak --set oidc.issuer=https://kc.example.com/realms/docs --set oidc.clientId=docs --show-only templates/celery_worker_deployment.yaml
+if helm template d "$chart" --set oidc.preset=keycloak >/dev/null 2>&1; then ko "oidc preset without issuer must fail"; else ok "oidc preset without issuer fails"; fi
+if helm template d "$chart" --set oidc.preset=nope --set oidc.issuer=x >/dev/null 2>&1; then ko "unknown oidc preset must fail"; else ok "unknown oidc preset fails"; fi
 # auto follows the cluster
 count "auto: Ingress without the Route API" 4 '^kind: Ingress$' --set openshift=auto "${hosts[@]}"
 count "auto: Routes with the Route API"    11 '^kind: Route$'   --set openshift=auto --api-versions route.openshift.io/v1 "${hosts[@]}"

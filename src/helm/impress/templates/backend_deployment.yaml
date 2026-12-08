@@ -50,12 +50,14 @@ spec:
             {{- toYaml . | nindent 12 }}
           {{- end }}
           {{- $metricsEnv := include "impress.backend.metrics.env" . }}
-          {{- if or $envVars .Values.jwtKeys.enabled $metricsEnv }}
+          {{- $oidcEnv := include "impress.oidc.env" . }}
+          {{- if or $envVars .Values.jwtKeys.enabled $metricsEnv $oidcEnv }}
           env:
             {{- $envVars | indent 12 }}
             {{- if .Values.jwtKeys.enabled }}
             {{- include "impress.jwtKeys.backendEnv" . | nindent 12 }}
             {{- end }}
+            {{- $oidcEnv | nindent 12 }}
             {{- $metricsEnv | nindent 12 }}
           {{- end }}
           {{- $envFrom := concat (.Values.backend.envFrom | default list) ((.Values.backend.django | default dict).envFrom | default list) }}
