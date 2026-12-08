@@ -59,7 +59,7 @@ spec:
           {{- end }}
           {{- with .Values.yProvider.securityContext }}
           securityContext:
-            {{- toYaml . | nindent 12 }}
+            {{- include "impress.securityContext" (list $ .) | nindent 12 }}
           {{- end }}
           ports:
             - name: http

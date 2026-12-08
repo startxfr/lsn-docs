@@ -1,4 +1,4 @@
-{{- if .Values.ingressCollaborationWS.enabled -}}
+{{- if and .Values.ingressCollaborationWS.enabled (not (include "impress.openshift" .)) -}}
 {{- $fullName := include "impress.fullname" . -}}
 {{- if and .Values.ingressCollaborationWS.className (not (semverCompare ">=1.18-0" .Capabilities.KubeVersion.GitVersion)) }}
   {{- if not (hasKey .Values.ingressCollaborationWS.annotations "kubernetes.io/ingress.class") }}

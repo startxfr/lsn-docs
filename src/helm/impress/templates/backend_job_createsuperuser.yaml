@@ -1,4 +1,7 @@
-{{- if .Values.backend.createsuperuser.enabled -}}
+{{- /* On OpenShift the users come from the identity provider: the job runs only when its credentials are given */ -}}
+{{- $envNames := keys (.Values.backend.envVars | default dict) -}}
+{{- $superuser := or (not (include "impress.openshift" .)) (and (has "DJANGO_SUPERUSER_EMAIL" $envNames) (has "DJANGO_SUPERUSER_PASSWORD" $envNames)) -}}
+{{- if and .Values.backend.createsuperuser.enabled $superuser -}}
 {{- $envVars := include "impress.common.env" (list . .Values.backend) -}}
 {{- $fullName := include "impress.backend.fullname" . -}}
 {{- $component := "backend" -}}
@@ -62,7 +65,7 @@ spec:
           {{- end }}
           {{- with .Values.backend.securityContext }}
           securityContext:
-            {{- toYaml . | nindent 12 }}
+            {{- include "impress.securityContext" (list $ .) | nindent 12 }}
           {{- end }}
           {{- with .Values.backend.resources }}
           resources:

@@ -1,4 +1,4 @@
-{{- if .Values.ingressRedirects.enabled }}
+{{- if and .Values.ingressRedirects.enabled (not (include "impress.openshift" .)) }}
 {{- $fullName := include "impress.fullname" . -}}
 {{- $ns := .Release.Namespace -}}
 

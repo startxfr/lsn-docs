@@ -1,0 +1,53 @@
+{{- /*
+OpenShift: a Route in place of each Ingress (`openshift: true`, or `auto` on a cluster serving route.openshift.io/v1).
+The router terminates TLS (route.tls), needs no TLS Secret and ignores the nginx annotations, so nothing here depends
+on an ingress controller. Route paths are prefixes, as the Ingress ones.
+Not rendered: the redirects and PostHog Ingresses (no router equivalent).
+*/ -}}
+{{- if include "impress.openshift" . -}}
+{{- $backend := include "impress.backend.fullname" . -}}
+{{- $frontend := include "impress.frontend.fullname" . -}}
+{{- $yhub := include "impress.yhub.fullname" . -}}
+{{- if .Values.ingress.enabled -}}
+{{- range $i, $host := concat (list .Values.ingress.host) .Values.ingress.hosts | compact | uniq }}
+{{- $sfx := ternary "" (printf "-h%d" $i) (eq $i 0) }}
+{{ include "impress.route" (dict "root" $ "name" (printf "ui%s" $sfx) "host" $host "path" $.Values.ingress.path "service" $frontend) }}
+{{ include "impress.route" (dict "root" $ "name" (printf "api%s" $sfx) "host" $host "path" "/api" "service" $backend) }}
+{{ include "impress.route" (dict "root" $ "name" (printf "external-api%s" $sfx) "host" $host "path" "/external_api" "service" $backend) }}
+{{- end }}
+{{- end }}
+{{- if .Values.ingressAdmin.enabled -}}
+{{- range $i, $host := concat (list .Values.ingressAdmin.host) .Values.ingressAdmin.hosts | compact | uniq }}
+{{- $sfx := ternary "" (printf "-h%d" $i) (eq $i 0) }}
+{{ include "impress.route" (dict "root" $ "name" (printf "admin%s" $sfx) "host" $host "path" $.Values.ingressAdmin.path "service" $backend) }}
+{{ include "impress.route" (dict "root" $ "name" (printf "static%s" $sfx) "host" $host "path" "/static" "service" $backend) }}
+{{- end }}
+{{- end }}
+{{- if .Values.ingressCollaborationWS.enabled -}}
+{{- range $i, $host := concat (list .Values.ingressCollaborationWS.host) .Values.ingressCollaborationWS.hosts | compact | uniq }}
+{{- $sfx := ternary "" (printf "-h%d" $i) (eq $i 0) }}
+{{- $annotations := dict }}
+{{- if $.Values.route.timeoutTunnel }}{{- $_ := set $annotations "haproxy.router.openshift.io/timeout-tunnel" $.Values.route.timeoutTunnel }}{{- end }}
+{{ include "impress.route" (dict "root" $ "name" (printf "ws%s" $sfx) "host" $host "path" $.Values.ingressCollaborationWS.path "service" $yhub "annotations" $annotations) }}
+{{- end }}
+{{- end }}
+{{- if .Values.ingressCollaborationApi.enabled -}}
+{{- range $i, $host := concat (list .Values.ingressCollaborationApi.host) .Values.ingressCollaborationApi.hosts | compact | uniq }}
+{{- $h := $i }}
+{{- range $j, $path := $.Values.ingressCollaborationApi.paths | default (list $.Values.ingressCollaborationApi.path) }}
+{{ include "impress.route" (dict "root" $ "name" (printf "collab-%d%s" $j (ternary "" (printf "-h%d" $h) (eq $h 0))) "host" $host "path" $path "service" $yhub) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if .Values.ingressMetrics.enabled -}}
+{{- $annotations := dict }}
+{{- if $.Values.route.metricsIpWhitelist }}{{- $_ := set $annotations "haproxy.router.openshift.io/ip_whitelist" $.Values.route.metricsIpWhitelist }}{{- end }}
+{{- range $i, $host := concat (list .Values.ingressMetrics.host) .Values.ingressMetrics.hosts | compact | uniq }}
+{{- $sfx := ternary "" (printf "-h%d" $i) (eq $i 0) }}
+{{ include "impress.route" (dict "root" $ "name" (printf "metrics%s" $sfx) "host" $host "path" $.Values.ingressMetrics.path "service" $backend "annotations" $annotations) }}
+{{- if and $.Values.yhub.enabled $.Values.yhub.metrics.enabled }}
+{{ include "impress.route" (dict "root" $ "name" (printf "metrics-yhub%s" $sfx) "host" $host "path" $.Values.yhub.metrics.path "service" $yhub "annotations" $annotations) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

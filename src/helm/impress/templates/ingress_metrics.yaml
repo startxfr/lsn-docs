@@ -6,7 +6,7 @@ path but /api and /external_api to the frontend, so without this one the metrics
 are not reachable from outside the cluster. Restrict who may call it with the
 annotations of your ingress controller; the bearer token is the second lock.
 */ -}}
-{{- if .Values.ingressMetrics.enabled -}}
+{{- if and .Values.ingressMetrics.enabled (not (include "impress.openshift" .)) -}}
 {{- $fullName := include "impress.fullname" . -}}
 {{- if and .Values.ingressMetrics.className (not (semverCompare ">=1.18-0" .Capabilities.KubeVersion.GitVersion)) }}
   {{- if not (hasKey .Values.ingressMetrics.annotations "kubernetes.io/ingress.class") }}

@@ -8,6 +8,7 @@ and this project adheres to
 
 ### Added
 
+- ✨(helm) add an `openshift` flag: Routes in place of Ingresses, user and group IDs left to the SCC
 - ✨(frontend) let an instance turn the posthog pageviews off
 - ✨(backend) allow OIDC back-channel logout configuration #2953
 - 🔒️(frontend) add a configurable Content-Security-Policy to the pages #3100
