@@ -25,7 +25,7 @@ count "true: no Ingress"                    0 '^kind: Ingress$' --set openshift=
 count "true: Routes rendered"              11 '^kind: Route$'   --set openshift=true "${hosts[@]}"
 count "true: no fixed UID"                  0 'runAsUser|runAsGroup|fsGroup' --set openshift=true
 su=(--set backend.envVars.DJANGO_SUPERUSER_EMAIL=a@b.c --set backend.envVars.DJANGO_SUPERUSER_PASSWORD=x)
-hardening=$(helm template d "$chart" --set openshift=false "${su[@]}" | grep -c 'allowPrivilegeEscalation: false' || true)
+hardening=$(helm template d "$chart" --set openshift=false --set mediaProxy.internal.enabled=true "${su[@]}" | grep -c 'allowPrivilegeEscalation: false' || true)
 count "true: other hardening kept (as with false)" "$hardening" 'allowPrivilegeEscalation: false' --set openshift=true "${su[@]}"
 count "true: WebSocket tunnel timeout"      1 'timeout-tunnel: 1d' --set openshift=true "${hosts[@]}"
 count "true: no superuser job without credentials" 0 'createsuperuser$' --set openshift=true
@@ -44,6 +44,19 @@ count "false + mediaProxy.enabled: prefix path to the proxy" 1 'path: "/media/"$
 count "proxy follows the bucket and the S3 host"   1 'rewrite \^/media/\(\.\*\)\$ /bkt/\$1 break;' --set openshift=true --set ingressMedia.enabled=true --set ingressMedia.host=h --set mediaProxy.s3.bucket=bkt --show-only templates/media_proxy.yaml
 if helm template d "$chart" --set openshift=true --set ingressMedia.enabled=true --set ingressMedia.host=h >/dev/null 2>&1; then
   ko "true + media without bucket must fail"; else ok "true + media without bucket fails"; fi
+# internal door to the backend (same nginx as the media proxy, finding D10 of WP-0004)
+count "internal, true: proxy Deployment without ingressMedia" 1 '^kind: Deployment$' --set openshift=true --show-only templates/media_proxy.yaml
+count "internal, true: internal port on the Service"  1 '^    - name: internal$' --set openshift=true --show-only templates/media_proxy.yaml
+count "internal, true: no /media/ block when media is off" 0 'location /media/' --set openshift=true --show-only templates/media_proxy.yaml
+count "internal, true: X-Forwarded-Proto and public Host" 2 'proxy_set_header (X-Forwarded-Proto https|Host impress.example.com);' --set openshift=true --show-only templates/media_proxy.yaml
+count "internal, true: Host follows mediaProxy.internal.host" 1 'proxy_set_header Host docs.example.org;' --set openshift=true --set mediaProxy.internal.host=docs.example.org --show-only templates/media_proxy.yaml
+count "internal, true: yhub and y-provider use the door" 2 'value: "http://d-docs-media-proxy:8081"' --set openshift=true
+count "internal, true: an explicit envVar wins in yhub"  1 'value: "http://d-docs-media-proxy:8081"' --set openshift=true --set yhub.envVars.COLLABORATION_BACKEND_BASE_URL=https://public.example.org
+count "internal, true: the door is in no Route"       0 'targetPort: internal' --set openshift=true "${hosts[@]}" --show-only templates/routes.yaml
+count "internal, false: nothing rendered by default"  0 'media-proxy|COLLABORATION_BACKEND_BASE_URL' --set openshift=false
+count "internal, false: explicit opt-in renders it"   2 'value: "http://d-docs-media-proxy:8081"' --set openshift=false --set mediaProxy.internal.enabled=true
+count "internal, true: opt-out renders no proxy"      0 'media-proxy' --set openshift=true --set mediaProxy.internal.enabled=false
+count "internal + media: both server blocks on one Deployment" 1 '^kind: Deployment$' --set openshift=true "${media[@]}" --show-only templates/media_proxy.yaml
 # oidc preset
 oidc=(--set oidc.preset=keycloak --set oidc.issuer=https://kc.example.com/realms/docs --show-only templates/backend_deployment.yaml)
 count "oidc none: no OIDC variable"               0 'name: "OIDC_' --show-only templates/backend_deployment.yaml

@@ -3,9 +3,10 @@ The media proxy (ADR-0013 of lsn-startx-context): `/media/` goes through nginx, 
 read the file (auth_request on mediaProxy.authPath, with the original URL in X-Original-URL), then reads it from the object
 storage with the S3 signature headers the backend returned. Nothing depends on an ingress controller. Same logic as
 docker/files/etc/nginx/conf.d/default.conf (Compose). The nginx configuration is in _media_proxy.tpl.
-Rendered when `impress.mediaProxy` says so (ingressMedia.enabled, and mediaProxy.enabled or openshift).
+Rendered when /media/ goes through it (`impress.mediaProxy`: ingressMedia.enabled, and mediaProxy.enabled or openshift) or when the internal
+door to the backend is on (`impress.mediaProxy.internal`: mediaProxy.internal.enabled or openshift). The internal port is on the Service only.
 */ -}}
-{{- if include "impress.mediaProxy" . -}}
+{{- if include "impress.mediaProxy.deployed" . -}}
 {{- $fullName := include "impress.mediaProxy.fullname" . -}}
 {{- $component := "media-proxy" -}}
 apiVersion: v1
@@ -57,6 +58,10 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+            {{- if include "impress.mediaProxy.internal" . }}
+            - name: internal
+              containerPort: {{ .Values.mediaProxy.internal.port }}
+            {{- end }}
           readinessProbe:
             httpGet:
               path: /__lbheartbeat__
@@ -115,6 +120,11 @@ spec:
     - name: http
       port: 8080
       targetPort: http
+    {{- if include "impress.mediaProxy.internal" . }}
+    - name: internal
+      port: {{ .Values.mediaProxy.internal.port }}
+      targetPort: internal
+    {{- end }}
   selector:
     {{- include "impress.common.selectorLabels" (list . $component) | nindent 4 }}
 {{- end }}

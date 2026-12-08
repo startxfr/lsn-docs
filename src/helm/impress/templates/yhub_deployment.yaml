@@ -56,9 +56,13 @@ spec:
           {{- end }}
           {{- $roleEnv := include "impress.yhub.roleEnv" (dict "root" . "role" "server") }}
           {{- $metricsEnv := include "impress.yhub.metrics.env" (dict "root" . "path" .Values.yhub.metrics.path) }}
-          {{- if or $envVars .Values.jwtKeys.enabled $roleEnv $metricsEnv }}
+          {{- $internalEnv := include "impress.mediaProxy.internal.env" (list . .Values.yhub.envVars) }}
+          {{- if or $envVars .Values.jwtKeys.enabled $roleEnv $metricsEnv $internalEnv }}
           env:
             {{- $envVars | indent 12 }}
+            {{- if $internalEnv }}
+            {{- $internalEnv | nindent 12 }}
+            {{- end }}
             {{- if .Values.jwtKeys.enabled }}
             {{- include "impress.jwtKeys.yhubEnv" . | nindent 12 }}
             {{- end }}

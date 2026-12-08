@@ -678,3 +678,54 @@ release called `docs` (the usual one) it is still `docs-theme-customization`.
 {{- define "impress.themeCustomization.fullname" -}}
 {{- printf "%s-theme-customization" (include "impress.fullname" .) | trunc 63 | trimSuffix "-" }}
 {{- end }}
+
+{{/*
+"true" when the proxy Deployment also serves the internal door to the backend (`mediaProxy.internal.enabled`, or unset while
+running for OpenShift). Independent of /media/: the door works with `ingressMedia` off.
+Requires top level scope
+*/}}
+{{- define "impress.mediaProxy.internal" -}}
+{{- $enabled := .Values.mediaProxy.internal.enabled -}}
+{{- if kindIs "invalid" $enabled -}}
+{{- include "impress.openshift" . -}}
+{{- else if $enabled -}}
+true
+{{- end -}}
+{{- end }}
+
+{{/*
+"true" when the proxy Deployment, its ConfigMap and its Service exist: /media/ or the internal door needs them.
+Requires top level scope
+*/}}
+{{- define "impress.mediaProxy.deployed" -}}
+{{- if or (include "impress.mediaProxy" .) (include "impress.mediaProxy.internal" .) -}}
+true
+{{- end -}}
+{{- end }}
+
+{{/*
+Host the internal door sends to the backend: the public host, so that ALLOWED_HOSTS and the CSRF origins see what the router
+would send. `mediaProxy.internal.host`, else the first host of the main ingress.
+*/}}
+{{- define "impress.mediaProxy.internal.host" -}}
+{{- required "mediaProxy.internal.host (or ingress.host) is required when the internal door of the proxy is on" (.Values.mediaProxy.internal.host | default .Values.ingress.host | default (first (.Values.ingress.hosts | default (list "")))) -}}
+{{- end }}
+
+{{/*
+COLLABORATION_BACKEND_BASE_URL of yhub and y-provider, from the internal door, unless the component's envVars set it.
+Usage: {{ include "impress.mediaProxy.internal.env" (list . .Values.yhub.envVars .Values.yhub.worker.envVars) }}
+(top level scope, then every envVars map to look in)
+*/}}
+{{- define "impress.mediaProxy.internal.env" -}}
+{{- $root := index . 0 -}}
+{{- if include "impress.mediaProxy.internal" $root -}}
+{{- $set := false -}}
+{{- range $vars := slice . 1 -}}
+{{- if hasKey ($vars | default dict) "COLLABORATION_BACKEND_BASE_URL" -}}{{- $set = true -}}{{- end -}}
+{{- end -}}
+{{- if not $set }}
+- name: "COLLABORATION_BACKEND_BASE_URL"
+  value: {{ printf "http://%s:%v" (include "impress.mediaProxy.fullname" $root) $root.Values.mediaProxy.internal.port | quote }}
+{{- end -}}
+{{- end -}}
+{{- end }}

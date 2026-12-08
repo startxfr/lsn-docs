@@ -49,9 +49,13 @@ spec:
           args:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          {{- if $envVars}}
+          {{- $internalEnv := include "impress.mediaProxy.internal.env" (list . .Values.yProvider.envVars) }}
+          {{- if or $envVars $internalEnv }}
           env:
             {{- $envVars | indent 12 }}
+            {{- if $internalEnv }}
+            {{- $internalEnv | nindent 12 }}
+            {{- end }}
           {{- end }}
           {{- if .Values.yProvider.envFrom }}
           envFrom:
