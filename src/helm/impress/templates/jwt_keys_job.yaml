@@ -145,6 +145,13 @@ spec:
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- with .Values.jwtKeys.job.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if .Values.jwtKeys.job.priorityClassName }}
+      priorityClassName: {{ .Values.jwtKeys.job.priorityClassName }}
+      {{- end }}
       volumes:
         # the keys live here for the lifetime of this pod and nowhere else
         - name: keys

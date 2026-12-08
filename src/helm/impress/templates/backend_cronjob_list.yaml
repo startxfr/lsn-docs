@@ -82,6 +82,25 @@ items:
                       subPath: {{ .subPath | default "" }}
                       readOnly: {{ .readOnly }}
                     {{- end }}
+              {{- with $.Values.backend.nodeSelector }}
+              nodeSelector:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+              {{- with $.Values.backend.affinity }}
+              affinity:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+              {{- with $.Values.backend.tolerations }}
+              tolerations:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+              {{- with $.Values.backend.topologySpreadConstraints }}
+              topologySpreadConstraints:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+              {{- if $.Values.backend.priorityClassName }}
+              priorityClassName: {{ $.Values.backend.priorityClassName }}
+              {{- end }}
               restartPolicy: {{ .restartPolicy | default "Never" }}
               volumes:
                 {{- if $.Values.jwtKeys.enabled }}

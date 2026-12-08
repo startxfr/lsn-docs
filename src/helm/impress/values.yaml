@@ -590,7 +590,11 @@ backend:
   tolerations: []
 
   ## @param backend.affinity Affinity for the backend Pod
+  ## @param backend.topologySpreadConstraints Topology spread constraints for the backend Pod
+  ## @param backend.priorityClassName Priority class for the backend Pod
   affinity: {}
+  topologySpreadConstraints: []
+  priorityClassName: ""
 
   ## @param backend.persistence Additional volumes to create and mount on the backend. Used for debugging purposes
   ## @extra backend.persistence.volume-name.size Size of the additional volume
@@ -784,7 +788,11 @@ frontend:
   tolerations: []
 
   ## @param frontend.affinity Affinity for the frontend Pod
+  ## @param frontend.topologySpreadConstraints Topology spread constraints for the frontend Pod
+  ## @param frontend.priorityClassName Priority class for the frontend Pod
   affinity: {}
+  topologySpreadConstraints: []
+  priorityClassName: ""
 
   ## @param frontend.persistence Additional volumes to create and mount on the frontend. Used for debugging purposes
   ## @extra frontend.persistence.volume-name.size Size of the additional volume
@@ -992,7 +1000,11 @@ yProvider:
   tolerations: []
 
   ## @param yProvider.affinity Affinity for the yProvider Pod
+  ## @param yProvider.topologySpreadConstraints Topology spread constraints for the yProvider Pod
+  ## @param yProvider.priorityClassName Priority class for the yProvider Pod
   affinity: {}
+  topologySpreadConstraints: []
+  priorityClassName: ""
 
   ## @param yProvider.persistence Additional volumes to create and mount on the yProvider. Used for debugging purposes
   ## @extra yProvider.persistence.volume-name.size Size of the additional volume
@@ -1099,6 +1111,8 @@ jwtKeys:
   ## @param jwtKeys.job.nodeSelector Node selector for the generating job Pod
   ## @param jwtKeys.job.tolerations Tolerations for the generating job Pod
   ## @param jwtKeys.job.affinity Affinity for the generating job Pod
+  ## @param jwtKeys.job.topologySpreadConstraints Topology spread constraints for the generating job Pod
+  ## @param jwtKeys.job.priorityClassName Priority class for the generating job Pod
   ## @param jwtKeys.job.serviceAccountName Service account of the generating job Pod, the one created above when empty
   ## @skip jwtKeys.job.env
   job:
@@ -1126,6 +1140,8 @@ jwtKeys:
     nodeSelector: {}
     tolerations: []
     affinity: {}
+    topologySpreadConstraints: []
+    priorityClassName: ""
     serviceAccountName: null
     env: []
 
@@ -1201,6 +1217,8 @@ yhub:
   ## @param yhub.worker.nodeSelector Node selector for the yhub worker Pod, the server one when empty
   ## @param yhub.worker.tolerations Tolerations for the yhub worker Pod, the server ones when empty
   ## @param yhub.worker.affinity Affinity for the yhub worker Pod, the server one when empty
+  ## @param yhub.worker.topologySpreadConstraints Topology spread constraints for the yhub worker Pod, the server one when empty
+  ## @param yhub.worker.priorityClassName Priority class for the yhub worker Pod, the server one when empty
   ## @param yhub.worker.terminationGracePeriodSeconds Grace period given to a worker pod to finish its task, the server one when empty
   ## @param yhub.worker.pdb.enabled Enable pdb on the yhub worker
   ## @skip yhub.worker.envVars Environment variables of the worker only, on top of yhub.envVars
@@ -1230,6 +1248,8 @@ yhub:
     nodeSelector: {}
     tolerations: []
     affinity: {}
+    topologySpreadConstraints: []
+    priorityClassName: ""
     terminationGracePeriodSeconds: null
     pdb:
       enabled: true
@@ -1411,7 +1431,11 @@ yhub:
   tolerations: []
 
   ## @param yhub.affinity Affinity for the yhub Pod
+  ## @param yhub.topologySpreadConstraints Topology spread constraints for the yhub Pod
+  ## @param yhub.priorityClassName Priority class for the yhub Pod
   affinity: {}
+  topologySpreadConstraints: []
+  priorityClassName: ""
 
   ## @param yhub.persistence Additional volumes to create and mount on the yhub. Used for debugging purposes
   ## @extra yhub.persistence.volume-name.size Size of the additional volume
@@ -1508,7 +1532,11 @@ docSpec:
   tolerations: []
 
   ## @param docSpec.affinity Affinity for the docSpec Pod
+  ## @param docSpec.topologySpreadConstraints Topology spread constraints for the docSpec Pod
+  ## @param docSpec.priorityClassName Priority class for the docSpec Pod
   affinity: {}
+  topologySpreadConstraints: []
+  priorityClassName: ""
 
   ## @param docSpec.extraVolumeMounts Additional volumes to mount on docSpec
   extraVolumeMounts: []

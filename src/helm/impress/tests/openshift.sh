@@ -61,6 +61,17 @@ theme=(--set backend.themeCustomization.enabled=true --set-json 'backend.themeCu
 count "theme: ConfigMap and both mounts use the release name" 3 'name: d-docs-theme-customization$' "${theme[@]}"
 got=$(helm template docs "$chart" "${theme[@]}" 2>/dev/null | grep -c 'name: docs-theme-customization$' || true)
 if [ "$got" = 3 ]; then ok "theme: release docs keeps the historical name"; else ko "theme: release docs keeps the historical name (got $got)"; fi
+# placement: every pod spec carries the spread constraints and the priority class
+full=(--set jwtKeys.enabled=true --set yhub.worker.enabled=true --set docSpec.enabled=true --set ingressMedia.enabled=true --set ingressMedia.host=h --set mediaProxy.enabled=true --set mediaProxy.s3.bucket=b
+      --set-json 'backend.cronjobs=[{"name":"c","schedule":"* * * * *","command":["true"]}]'
+      --set backend.priorityClassName=high --set frontend.priorityClassName=high --set yProvider.priorityClassName=high --set yhub.priorityClassName=high
+      --set docSpec.priorityClassName=high --set jwtKeys.job.priorityClassName=high --set mediaProxy.priorityClassName=high
+      --set-json 'backend.topologySpreadConstraints=[{"maxSkew":1,"topologyKey":"zone","whenUnsatisfiable":"ScheduleAnyway"}]')
+pods=$(helm template d "$chart" "${full[@]}" 2>/dev/null | grep -cE '^ +containers:$' || true)
+prio=$(helm template d "$chart" "${full[@]}" 2>/dev/null | grep -c 'priorityClassName: high' || true)
+if [ "$pods" -gt 8 ] && [ "$pods" = "$prio" ]; then ok "placement: priorityClassName on all $pods pod specs"; else ko "placement: $prio priorityClassName for $pods pod specs"; fi
+spread=$(helm template d "$chart" "${full[@]}" 2>/dev/null | grep -c 'topologyKey: zone' || true)
+if [ "$spread" -gt 4 ]; then ok "placement: topologySpreadConstraints on the backend pod specs ($spread)"; else ko "placement: topologySpreadConstraints ($spread)"; fi
 # auto follows the cluster
 count "auto: Ingress without the Route API" 4 '^kind: Ingress$' --set openshift=auto "${hosts[@]}"
 count "auto: Routes with the Route API"    11 '^kind: Route$'   --set openshift=auto --api-versions route.openshift.io/v1 "${hosts[@]}"

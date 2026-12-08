@@ -109,6 +109,13 @@ spec:
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- with .Values.yProvider.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if .Values.yProvider.priorityClassName }}
+      priorityClassName: {{ .Values.yProvider.priorityClassName }}
+      {{- end }}
       volumes:
         {{- range $index, $value := .Values.mountFiles }}
         - name: "files-{{ $index }}"

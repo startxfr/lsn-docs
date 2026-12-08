@@ -129,6 +129,13 @@ spec:
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- with .Values.yhub.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if .Values.yhub.priorityClassName }}
+      priorityClassName: {{ .Values.yhub.priorityClassName }}
+      {{- end }}
       volumes:
         {{- if .Values.jwtKeys.enabled }}
         {{- include "impress.jwtKeys.volume" . | nindent 8 }}

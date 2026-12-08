@@ -88,6 +88,13 @@ spec:
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- with .Values.docSpec.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if .Values.docSpec.priorityClassName }}
+      priorityClassName: {{ .Values.docSpec.priorityClassName }}
+      {{- end }}
       {{- if .Values.docSpec.extraVolumes }}
       volumes:
         {{- range .Values.docSpec.extraVolumes }}
