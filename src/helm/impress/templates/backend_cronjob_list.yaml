@@ -49,7 +49,9 @@ items:
                     {{- if $.Values.jwtKeys.enabled }}
                     {{- include "impress.jwtKeys.backendEnv" $ | nindent 22 }}
                     {{- end }}
+                    {{- if $oidcEnv }}
                     {{- $oidcEnv | nindent 22 }}
+                    {{- end }}
                   {{- end }}
                   {{- if $.Values.backend.envFrom }}
                   envFrom:

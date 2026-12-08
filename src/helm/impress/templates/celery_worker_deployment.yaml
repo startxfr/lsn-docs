@@ -56,7 +56,9 @@ spec:
             {{- if .Values.jwtKeys.enabled }}
             {{- include "impress.jwtKeys.backendEnv" . | nindent 12 }}
             {{- end }}
+            {{- if $oidcEnv }}
             {{- $oidcEnv | nindent 12 }}
+            {{- end }}
           {{- end }}
           {{- $envFrom := concat (.Values.backend.envFrom | default list) (.Values.backend.celery.envFrom | default list) }}
           {{- if $envFrom }}

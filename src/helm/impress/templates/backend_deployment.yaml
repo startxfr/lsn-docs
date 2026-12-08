@@ -57,7 +57,9 @@ spec:
             {{- if .Values.jwtKeys.enabled }}
             {{- include "impress.jwtKeys.backendEnv" . | nindent 12 }}
             {{- end }}
+            {{- if $oidcEnv }}
             {{- $oidcEnv | nindent 12 }}
+            {{- end }}
             {{- $metricsEnv | nindent 12 }}
           {{- end }}
           {{- $envFrom := concat (.Values.backend.envFrom | default list) ((.Values.backend.django | default dict).envFrom | default list) }}
