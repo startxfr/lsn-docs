@@ -15,6 +15,7 @@ and this project adheres to
 - 🐛(helm) name the theme customization ConfigMap after the release so that two releases can share a namespace
 - ✨(helm) add `topologySpreadConstraints` and `priorityClassName` to every Deployment, Job and CronJob
 - 🐛(helm) keep the pods of the jobs out of the Services of the backend and yhub
+- 🐛(helm) send the media security headers once, hiding the storage's own
 - ✨(frontend) let an instance turn the posthog pageviews off
 - ✨(backend) allow OIDC back-channel logout configuration #2953
 - 🔒️(frontend) add a configurable Content-Security-Policy to the pages #3100
