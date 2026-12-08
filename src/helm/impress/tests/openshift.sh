@@ -85,6 +85,34 @@ prio=$(helm template d "$chart" "${full[@]}" 2>/dev/null | grep -c 'priorityClas
 if [ "$pods" -gt 8 ] && [ "$pods" = "$prio" ]; then ok "placement: priorityClassName on all $pods pod specs"; else ko "placement: $prio priorityClassName for $pods pod specs"; fi
 spread=$(helm template d "$chart" "${full[@]}" 2>/dev/null | grep -c 'topologyKey: zone' || true)
 if [ "$spread" -gt 4 ]; then ok "placement: topologySpreadConstraints on the backend pod specs ($spread)"; else ko "placement: topologySpreadConstraints ($spread)"; fi
+# Job and CronJob pods never match a Service, PodDisruptionBudget or PodMonitor selector (D11 of WP-0004): a running Job pod is
+# Ready and would become an endpoint of the backend or yhub Service, whose connections it refuses
+job_values=(--set openshift=true --set jwtKeys.enabled=true --set yhub.worker.enabled=true --set docSpec.enabled=true
+  --set backend.metrics.enabled=true --set yhub.metrics.enabled=true --set podMonitor.enabled=true --set serviceMonitor.enabled=true
+  --set-json 'backend.envVars.PROMETHEUS_API_KEY={"secretKeyRef":{"name":"p","key":"k"}}'
+  --set-json 'yhub.envVars.PROMETHEUS_API_KEY={"secretKeyRef":{"name":"p","key":"k"}}'
+  --set-json 'backend.job={"name":"j","command":["true"]}'
+  --set-json 'backend.cronjobs=[{"name":"c","schedule":"* * * * *","command":["true"]}]')
+verdict=$(helm template d "$chart" "${job_values[@]}" 2>/dev/null | python3 -c '
+import sys, yaml
+docs = [d for d in yaml.safe_load_all(sys.stdin) if d]
+items = []
+for d in docs:
+    items += d["items"] if d.get("kind") == "CronJobList" else [d]
+selectors, pods = [], []
+for d in items:
+    k, name = d["kind"], d["metadata"]["name"]
+    if k == "Service" and d["spec"].get("selector"): selectors.append((k, name, d["spec"]["selector"]))
+    if k in ("PodDisruptionBudget", "PodMonitor", "ServiceMonitor"):
+        sel = d["spec"]["selector"].get("matchLabels")
+        if sel: selectors.append((k, name, sel))
+    if k == "Job": pods.append((k, name, d["spec"]["template"]["metadata"].get("labels", {})))
+    if k == "CronJob": pods.append((k, name, d["spec"]["jobTemplate"]["spec"]["template"]["metadata"].get("labels", {})))
+bad = [f"{pk} {pn} matches {sk} {sn}" for pk, pn, pl in pods for sk, sn, sl in selectors if all(pl.get(a) == b for a, b in sl.items())]
+print(len(pods), len(selectors), "; ".join(bad) or "none")
+' 2>&1)
+set -- $verdict
+if [ "${3:-}" = "none" ] && [ "${1:-0}" -ge 5 ] && [ "${2:-0}" -ge 6 ]; then ok "jobs: none of $1 Job and CronJob pods matches one of $2 selectors"; else ko "jobs: $verdict"; fi
 # auto follows the cluster
 count "auto: Ingress without the Route API" 4 '^kind: Ingress$' --set openshift=auto "${hosts[@]}"
 count "auto: Routes with the Route API"    11 '^kind: Route$'   --set openshift=auto --api-versions route.openshift.io/v1 "${hosts[@]}"

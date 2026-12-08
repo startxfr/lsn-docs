@@ -2,6 +2,8 @@
 {{- $envVars := include "impress.common.env" (list . .Values.yhub) -}}
 {{- $fullName := include "impress.yhub.fullname" . -}}
 {{- $component := "yhub" -}}
+{{- /* not "yhub": its Service, its PodDisruptionBudget and its PodMonitor select it, and would take this Job's pod for one of the yhub */ -}}
+{{- $podComponent := "yhub-init-db" -}}
 # yhub never runs DDL from the server or the worker: the schema is created by
 # the script it ships, which creates the database when it is missing and every
 # table the installed version needs. It is idempotent, and it has to run again
@@ -33,7 +35,7 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
       labels:
-        {{- include "impress.common.selectorLabels" (list . $component) | nindent 8 }}
+        {{- include "impress.common.selectorLabels" (list . $podComponent) | nindent 8 }}
     spec:
       {{- if $.Values.image.credentials }}
       imagePullSecrets:

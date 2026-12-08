@@ -14,6 +14,7 @@ and this project adheres to
 - ✨(helm) add an `oidc.preset` (keycloak, proconnect) deriving the OIDC settings from an issuer URL and a client Secret
 - 🐛(helm) name the theme customization ConfigMap after the release so that two releases can share a namespace
 - ✨(helm) add `topologySpreadConstraints` and `priorityClassName` to every Deployment, Job and CronJob
+- 🐛(helm) keep the pods of the jobs out of the Services of the backend and yhub
 - ✨(frontend) let an instance turn the posthog pageviews off
 - ✨(backend) allow OIDC back-channel logout configuration #2953
 - 🔒️(frontend) add a configurable Content-Security-Policy to the pages #3100
