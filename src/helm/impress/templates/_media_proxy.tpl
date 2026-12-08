@@ -55,6 +55,9 @@ http {
       set $s3 "{{ .Values.mediaProxy.s3.scheme }}://{{ $s3Address }}:{{ $s3Port }}";
       rewrite ^/media/(.*)$ /{{ $bucket }}/$1 break;
       proxy_pass $s3;
+      # the storage may send its own copy of these (MinIO sends nosniff): hide it, ours is the one sent
+      proxy_hide_header Content-Security-Policy;
+      proxy_hide_header X-Content-Type-Options;
       add_header Content-Security-Policy "default-src 'none'; sandbox" always;
       add_header X-Content-Type-Options "nosniff" always;
     }

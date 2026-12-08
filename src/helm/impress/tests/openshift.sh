@@ -37,6 +37,7 @@ count "true: no redirects nor PostHog Ingress" 0 '^kind: Ingress$' --set openshi
 media=(--set ingressMedia.enabled=true --set ingressMedia.host=h.example.com --set mediaProxy.s3.bucket=b)
 count "true: media proxy Deployment rendered"      1 '^kind: Deployment$' --set openshift=true "${media[@]}" --show-only templates/media_proxy.yaml
 count "true: /media/ Route goes to the proxy"      1 '^    name: d-docs-media-proxy$' --set openshift=true "${media[@]}" --show-only templates/routes.yaml
+count "true: the storage's own security headers are hidden"  2 'proxy_hide_header (Content-Security-Policy|X-Content-Type-Options);' --set openshift=true "${media[@]}" --show-only templates/media_proxy.yaml
 count "true: no ExternalName media Service"        0 'type: ExternalName' --set openshift=true "${media[@]}"
 count "false: no media proxy by default"           0 'media-proxy' --set openshift=false "${media[@]}"
 count "false: regex media path kept"               1 'path: "/media/\(\.\*\)"' --set openshift=false "${media[@]}"
