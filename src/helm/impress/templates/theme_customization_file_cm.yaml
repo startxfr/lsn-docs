@@ -2,7 +2,7 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: docs-theme-customization
+  name: {{ include "impress.themeCustomization.fullname" . }}
   namespace: {{ .Release.Namespace }}
 data:
   default.json: |

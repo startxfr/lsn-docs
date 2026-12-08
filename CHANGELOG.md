@@ -11,6 +11,7 @@ and this project adheres to
 - ✨(helm) add an `openshift` flag: Routes in place of Ingresses, user and group IDs left to the SCC
 - ✨(helm) serve `/media/` through an in-chart nginx proxy (`mediaProxy`) instead of ingress-nginx annotations
 - ✨(helm) add an `oidc.preset` (keycloak, proconnect) deriving the OIDC settings from an issuer URL and a client Secret
+- 🐛(helm) name the theme customization ConfigMap after the release so that two releases can share a namespace
 - ✨(frontend) let an instance turn the posthog pageviews off
 - ✨(backend) allow OIDC back-channel logout configuration #2953
 - 🔒️(frontend) add a configurable Content-Security-Policy to the pages #3100

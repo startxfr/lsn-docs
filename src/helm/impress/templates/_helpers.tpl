@@ -670,3 +670,11 @@ Requires top level scope
 {{- include "impress.env.transformDict" $missing -}}
 {{- end -}}
 {{- end }}
+
+{{/*
+Name of the theme customization ConfigMap, scoped to the release: two releases in one namespace no longer collide. For a
+release called `docs` (the usual one) it is still `docs-theme-customization`.
+*/}}
+{{- define "impress.themeCustomization.fullname" -}}
+{{- printf "%s-theme-customization" (include "impress.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}

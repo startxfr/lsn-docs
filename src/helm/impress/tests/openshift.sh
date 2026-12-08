@@ -56,6 +56,11 @@ count "oidc: client credentials from the Secret"  2 'name: app-oidc$' "${oidc[@]
 count "oidc: also in the Celery worker and jobs"   1 'name: "OIDC_RP_CLIENT_ID"' --set oidc.preset=keycloak --set oidc.issuer=https://kc.example.com/realms/docs --set oidc.clientId=docs --show-only templates/celery_worker_deployment.yaml
 if helm template d "$chart" --set oidc.preset=keycloak >/dev/null 2>&1; then ko "oidc preset without issuer must fail"; else ok "oidc preset without issuer fails"; fi
 if helm template d "$chart" --set oidc.preset=nope --set oidc.issuer=x >/dev/null 2>&1; then ko "unknown oidc preset must fail"; else ok "unknown oidc preset fails"; fi
+# theme ConfigMap named after the release
+theme=(--set backend.themeCustomization.enabled=true --set-json 'backend.themeCustomization.file_content={"a":1}')
+count "theme: ConfigMap and both mounts use the release name" 3 'name: d-docs-theme-customization$' "${theme[@]}"
+got=$(helm template docs "$chart" "${theme[@]}" 2>/dev/null | grep -c 'name: docs-theme-customization$' || true)
+if [ "$got" = 3 ]; then ok "theme: release docs keeps the historical name"; else ko "theme: release docs keeps the historical name (got $got)"; fi
 # auto follows the cluster
 count "auto: Ingress without the Route API" 4 '^kind: Ingress$' --set openshift=auto "${hosts[@]}"
 count "auto: Routes with the Route API"    11 '^kind: Route$'   --set openshift=auto --api-versions route.openshift.io/v1 "${hosts[@]}"

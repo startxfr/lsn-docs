@@ -144,7 +144,7 @@ spec:
         {{- if .Values.backend.themeCustomization.enabled }}
         - name: theme-customization
           configMap:
-            name: docs-theme-customization
+            name: {{ include "impress.themeCustomization.fullname" . }}
         {{- end }}
         {{- range .Values.backend.extraVolumes }}
         - name: {{ .name }}
