@@ -1,4 +1,5 @@
-{{- if .Values.backend.cronjobs -}}
+{{- $jobs := concat (.Values.backend.cronjobs | default list) (include "impress.sessions.cronjobs" . | fromYamlArray) -}}
+{{- if $jobs -}}
 {{- $envVars := include "impress.common.env" (list . .Values.backend) -}}
 {{- $fullName := include "impress.backend.fullname" . -}}
 {{- $component := "backend" -}}
@@ -7,7 +8,7 @@
 apiVersion: batch/v1
 kind: CronJobList
 items:
-{{- range .Values.backend.cronjobs }}
+{{- range $jobs }}
   - apiVersion: batch/v1
     kind: CronJob
     metadata:

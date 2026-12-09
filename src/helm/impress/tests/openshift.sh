@@ -83,6 +83,18 @@ count "sso keycloak: a backend envVar wins on silent login" 1 'name: "FRONTEND_S
 count "sso keycloak: also in the Celery worker"       1 'name: "SESSION_ENGINE"' --set oidc.preset=keycloak --set oidc.issuer=https://kc.example.com/realms/docs --show-only templates/celery_worker_deployment.yaml
 count "sso proconnect: neither setting"               0 'name: "(FRONTEND_SILENT_LOGIN_ENABLED|SESSION_ENGINE)"' --set oidc.preset=proconnect --set oidc.issuer=https://pc.example.com --show-only templates/backend_deployment.yaml
 count "sso none: neither setting"                     0 'name: "(FRONTEND_SILENT_LOGIN_ENABLED|SESSION_ENGINE)"' --show-only templates/backend_deployment.yaml
+# the clearsessions CronJob (WP-0013 C4): only when the sessions are in the database
+cs=(--show-only templates/backend_cronjob_list.yaml)
+count "clearsessions: a CronJob with the keycloak preset"   1 '^    kind: CronJob$' "${oidc[@]:0:4}" "${cs[@]}"
+count "clearsessions: it runs manage.py clearsessions"      1 '^ +- clearsessions$' "${oidc[@]:0:4}" "${cs[@]}"
+count "clearsessions: default schedule"                     1 'schedule: "17 3 \* \* \*"' "${oidc[@]:0:4}" "${cs[@]}"
+count "clearsessions: schedule value"                       1 'schedule: "5 1 \* \* \*"' "${oidc[@]:0:4}" "${cs[@]}" --set backend.clearSessions.schedule="5 1 * * *"
+count "clearsessions: none with cache sessions"             0 '^    kind: CronJob$' "${oidc[@]:0:4}" --set oidc.sessionEngine=django.contrib.sessions.backends.cache
+count "clearsessions: none when turned off"                 0 '^    kind: CronJob$' "${oidc[@]:0:4}" --set backend.clearSessions.enabled=false
+count "clearsessions: none without the preset"              0 '^    kind: CronJob$'
+count "clearsessions: an envVar engine in the database"     1 '^    kind: CronJob$' --set backend.envVars.SESSION_ENGINE=django.contrib.sessions.backends.db "${cs[@]}"
+count "clearsessions: an envVar engine in the cache wins over the preset" 0 '^    kind: CronJob$' "${oidc[@]:0:4}" --set backend.envVars.SESSION_ENGINE=django.contrib.sessions.backends.cache
+count "clearsessions: beside the cronjobs of the user"      2 '^    kind: CronJob$' "${oidc[@]:0:4}" --set-json 'backend.cronjobs=[{"name":"c","schedule":"* * * * *","command":["true"]}]' "${cs[@]}"
 # theme ConfigMap named after the release
 theme=(--set backend.themeCustomization.enabled=true --set-json 'backend.themeCustomization.file_content={"a":1}')
 count "theme: ConfigMap and both mounts use the release name" 3 'name: d-docs-theme-customization$' "${theme[@]}"
