@@ -70,6 +70,19 @@ count "oidc: client credentials from the Secret"  2 'name: app-oidc$' "${oidc[@]
 count "oidc: also in the Celery worker and jobs"   1 'name: "OIDC_RP_CLIENT_ID"' --set oidc.preset=keycloak --set oidc.issuer=https://kc.example.com/realms/docs --set oidc.clientId=docs --show-only templates/celery_worker_deployment.yaml
 if helm template d "$chart" --set oidc.preset=keycloak >/dev/null 2>&1; then ko "oidc preset without issuer must fail"; else ok "oidc preset without issuer fails"; fi
 if helm template d "$chart" --set oidc.preset=nope --set oidc.issuer=x >/dev/null 2>&1; then ko "unknown oidc preset must fail"; else ok "unknown oidc preset fails"; fi
+# single sign-on and global logout (ADR-0022): silent login and database sessions with the keycloak preset
+count "sso keycloak: silent login on"                 1 'name: "FRONTEND_SILENT_LOGIN_ENABLED"' "${oidc[@]}"
+count "sso keycloak: silent login value is True"      1 'value: "True"' "${oidc[@]}"
+count "sso keycloak: database sessions"               1 'value: "django.contrib.sessions.backends.cached_db"' "${oidc[@]}"
+count "sso keycloak: silentLogin=false renders nothing" 0 'name: "FRONTEND_SILENT_LOGIN_ENABLED"' "${oidc[@]}" --set oidc.silentLogin=false
+count "sso keycloak: silentLogin=false keeps the sessions" 1 'name: "SESSION_ENGINE"' "${oidc[@]}" --set oidc.silentLogin=false
+count "sso keycloak: sessionEngine value replaces the default" 1 'value: "django.contrib.sessions.backends.cache"' "${oidc[@]}" --set oidc.sessionEngine=django.contrib.sessions.backends.cache
+count "sso keycloak: a backend envVar wins on the engine" 1 'name: "SESSION_ENGINE"' "${oidc[@]}" --set backend.envVars.SESSION_ENGINE=my.Engine
+count "sso keycloak: the winning engine is the envVar" 1 'value: "my.Engine"' "${oidc[@]}" --set backend.envVars.SESSION_ENGINE=my.Engine
+count "sso keycloak: a backend envVar wins on silent login" 1 'name: "FRONTEND_SILENT_LOGIN_ENABLED"' "${oidc[@]}" --set backend.envVars.FRONTEND_SILENT_LOGIN_ENABLED=False
+count "sso keycloak: also in the Celery worker"       1 'name: "SESSION_ENGINE"' --set oidc.preset=keycloak --set oidc.issuer=https://kc.example.com/realms/docs --show-only templates/celery_worker_deployment.yaml
+count "sso proconnect: neither setting"               0 'name: "(FRONTEND_SILENT_LOGIN_ENABLED|SESSION_ENGINE)"' --set oidc.preset=proconnect --set oidc.issuer=https://pc.example.com --show-only templates/backend_deployment.yaml
+count "sso none: neither setting"                     0 'name: "(FRONTEND_SILENT_LOGIN_ENABLED|SESSION_ENGINE)"' --show-only templates/backend_deployment.yaml
 # theme ConfigMap named after the release
 theme=(--set backend.themeCustomization.enabled=true --set-json 'backend.themeCustomization.file_content={"a":1}')
 count "theme: ConfigMap and both mounts use the release name" 3 'name: d-docs-theme-customization$' "${theme[@]}"
