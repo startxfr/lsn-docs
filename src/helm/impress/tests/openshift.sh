@@ -114,6 +114,29 @@ print(len(pods), len(selectors), "; ".join(bad) or "none")
 ' 2>&1)
 set -- $verdict
 if [ "${3:-}" = "none" ] && [ "${1:-0}" -ge 5 ] && [ "${2:-0}" -ge 6 ]; then ok "jobs: none of $1 Job and CronJob pods matches one of $2 selectors"; else ko "jobs: $verdict"; fi
+# a `secret` extra volume reaches every pod spec that mounts the extra volumes: Deployments, Jobs and CronJobs (it fell into the final `emptyDir: {}`)
+secret_volume=(--set-json 'backend.extraVolumes=[{"name":"ca","secret":{"secretName":"my-ca"}}]'
+               --set-json 'yhub.extraVolumes=[{"name":"ca","secret":{"secretName":"my-ca"}}]'
+               --set-json 'backend.job={"name":"j","command":["true"]}'
+               --set-json 'backend.cronjobs=[{"name":"c","schedule":"0 0 * * *","command":["true"]}]' "${su[@]}")
+verdict=$(helm template d "$chart" "${secret_volume[@]}" | python3 -c '
+import sys, yaml
+bad, seen = [], 0
+def pods(d):
+    if d.get("kind") in ("Deployment", "Job"): yield d["metadata"]["name"], d["spec"]["template"]["spec"]
+    if d.get("kind") == "CronJob": yield d["metadata"]["name"], d["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+    if d.get("kind") == "CronJobList":
+        for i in d["items"]: yield from pods(i)
+for d in yaml.safe_load_all(sys.stdin):
+    for name, spec in pods(d or {}):
+        for v in spec.get("volumes") or []:
+            if v["name"] == "ca":
+                seen += 1
+                if v.get("secret", {}).get("secretName") != "my-ca": bad.append(name)
+print(seen, "; ".join(bad) or "none")
+' 2>&1)
+set -- $verdict
+if [ "${2:-}" = "none" ] && [ "${1:-0}" -ge 6 ]; then ok "volumes: a secret extra volume is a secret in all $1 pod specs"; else ko "volumes: $verdict"; fi
 # auto follows the cluster
 count "auto: Ingress without the Route API" 4 '^kind: Ingress$' --set openshift=auto "${hosts[@]}"
 count "auto: Routes with the Route API"    11 '^kind: Route$'   --set openshift=auto --api-versions route.openshift.io/v1 "${hosts[@]}"
