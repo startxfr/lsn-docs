@@ -14,6 +14,7 @@ and this project adheres to
 - ✨(helm) add an `oidc.preset` (keycloak, proconnect) deriving the OIDC settings from an issuer URL and a client Secret
 - ✨(helm) turn on silent login and database sessions with the `keycloak` preset (`oidc.silentLogin`, `oidc.sessionEngine`), for single sign-on and OIDC back-channel logout inside a Suite
 - ✨(helm) run `clearsessions` daily when the sessions are kept in the database (`backend.clearSessions`)
+- ✨(helm) set `OIDC_OP_URL` to the issuer with the `keycloak` preset: the OIDC back-channel logout compares it with the `iss` of the logout token
 - 🐛(helm) name the theme customization ConfigMap after the release so that two releases can share a namespace
 - ✨(helm) add `topologySpreadConstraints` and `priorityClassName` to every Deployment, Job and CronJob
 - 🐛(helm) keep the pods of the jobs out of the Services of the backend and yhub
