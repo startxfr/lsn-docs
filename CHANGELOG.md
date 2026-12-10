@@ -8,6 +8,7 @@ and this project adheres to
 
 ### Added
 
+- 🔧(backend) make the URLs served over plain http despite the https redirect configurable (`SECURE_REDIRECT_EXEMPT`), set by the chart for the file-scanner webhook
 - ✨(helm) wire the file-scanner malware backend (`malwareDetection.fileScanner`)
 - ✨(backend) add the file-scanner malware webhook endpoint
 - 🔧(backend) make the malware reschedule delay configurable
