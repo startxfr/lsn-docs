@@ -55,7 +55,7 @@ and this project adheres to
 - 🐛(frontend) let columns be resized again by dragging their border #3094
 - 🔒️(backend) refuse the attachments of a deleted doc to non-owners #3123
 - 🐛(frontend) serve the header animation wasm from our own origin #3117
-
+- 🐛(helm) keep the name of a CronJob within 52 characters, with a hash of the full name when it is longer
 
 ## [v6.1.1] - 2026-11-24
 

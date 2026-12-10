@@ -171,6 +171,23 @@ print(seen, "; ".join(bad) or "none")
 ' 2>&1)
 set -- $verdict
 if [ "${2:-}" = "none" ] && [ "${1:-0}" -ge 6 ]; then ok "volumes: a secret extra volume is a secret in all $1 pod specs"; else ko "volumes: $verdict"; fi
+# CronJob names: at most 52 characters (the limit of a CronJob name), unique, and kept as they are when they fit
+longrelease=ctl-docs-release-name-for-the-length-test
+cronnames() { helm template "$1" "$chart" "${@:2}" | python3 -c '
+import sys, yaml
+for d in yaml.safe_load_all(sys.stdin):
+    if not d: continue
+    for i in (d["items"] if d.get("kind") == "CronJobList" else [d]):
+        if i.get("kind") == "CronJob": print(i["metadata"]["name"])
+'; }
+cronargs=(--set oidc.preset=keycloak --set oidc.issuer=https://kc.example.com/realms/docs
+          --set-json 'backend.cronjobs=[{"name":"a-job-with-a-long-name-that-goes-on-and-on-1","schedule":"* * * * *","command":["true"]},{"name":"a-job-with-a-long-name-that-goes-on-and-on-2","schedule":"* * * * *","command":["true"]}]')
+names=$(cronnames "$longrelease" "${cronargs[@]}"); n=$(grep -c . <<<"$names"); u=$(sort -u <<<"$names" | grep -c .)
+longest=$(awk '{ if (length($0) > m) m = length($0) } END { print m + 0 }' <<<"$names")
+if [ "$n" -ge 3 ] && [ "$n" = "$u" ] && [ "$longest" -le 52 ]; then ok "cronjob names: $n of a long release are unique and at most 52 characters (longest $longest)"
+else ko "cronjob names: $n names, $u unique, longest $longest"; fi
+if cronnames d "${cronargs[@]}" | grep -qx 'd-docs-backend-clearsessions'; then ok "cronjob names: a name that fits is kept (d-docs-backend-clearsessions)"
+else ko "cronjob names: d-docs-backend-clearsessions is not rendered with a short release"; fi
 # auto follows the cluster
 count "auto: Ingress without the Route API" 4 '^kind: Ingress$' --set openshift=auto "${hosts[@]}"
 count "auto: Routes with the Route API"    11 '^kind: Route$'   --set openshift=auto --api-versions route.openshift.io/v1 "${hosts[@]}"

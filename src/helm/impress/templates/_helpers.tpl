@@ -772,3 +772,18 @@ Usage: {{ include "impress.mediaProxy.internal.env" (list . .Values.yhub.envVars
 {{- end -}}
 {{- end -}}
 {{- end }}
+
+{{/*
+Name of a CronJob: `<fullName>-<job>`, at most 52 characters (the limit of a CronJob name: the controller adds 11 for the names of its Jobs).
+A name that fits is kept as it is. A longer one is cut to 43 characters and gets the first 8 characters of the sha256 of the full name, so that two jobs
+whose names only differ after the cut do not collide.
+Usage: include "impress.cronjob.name" (dict "fullName" $fullName "job" .name)
+*/}}
+{{- define "impress.cronjob.name" -}}
+{{- $full := printf "%s-%s" .fullName .job -}}
+{{- if le (len $full) 52 -}}
+{{- $full -}}
+{{- else -}}
+{{- printf "%s-%s" ($full | trunc 43 | trimSuffix "-") (sha256sum $full | trunc 8) -}}
+{{- end -}}
+{{- end }}
