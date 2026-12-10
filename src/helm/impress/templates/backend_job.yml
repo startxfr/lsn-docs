@@ -46,7 +46,7 @@ spec:
           args:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          {{- $oidcEnv := include "impress.oidc.env" . }}
+          {{- $oidcEnv := include "impress.backend.addedEnv" . }}
           {{- if or $envVars .Values.jwtKeys.enabled $oidcEnv }}
           env:
             {{- $envVars | indent 12 }}

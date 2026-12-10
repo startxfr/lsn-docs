@@ -50,7 +50,7 @@ spec:
             {{- toYaml . | nindent 12 }}
           {{- end }}
           {{- $metricsEnv := include "impress.backend.metrics.env" . }}
-          {{- $oidcEnv := include "impress.oidc.env" . }}
+          {{- $oidcEnv := include "impress.backend.addedEnv" . }}
           {{- if or $envVars .Values.jwtKeys.enabled $metricsEnv $oidcEnv }}
           env:
             {{- $envVars | indent 12 }}

@@ -8,6 +8,7 @@ and this project adheres to
 
 ### Added
 
+- ✨(helm) wire the file-scanner malware backend (`malwareDetection.fileScanner`)
 - ✨(backend) add the file-scanner malware webhook endpoint
 - 🔧(backend) make the malware reschedule delay configurable
 - ✨(helm) add an `openshift` flag: Routes in place of Ingresses, user and group IDs left to the SCC
