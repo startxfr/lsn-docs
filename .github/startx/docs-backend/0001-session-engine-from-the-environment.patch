@@ -1,0 +1,28 @@
+STARTX patch for the Docs backend image of v6.1.1 (lsn-startx-context ADR-0015, ADR-0017, WP-0013).
+
+Content: the setting part of upstream commit 55686336 "support back-channel logout" (suitenumerique/docs,
+René Fischer, 2026-11-27, MIT licence like the rest of the project): SESSION_ENGINE is read from the environment, as in upstream main.
+Only src/backend/impress/settings.py is kept, the documentation and the changelog of the commit are not needed in an image.
+Why: v6.1.1 hard-codes the cache engine, and the OIDC back-channel logout of django-lasuite needs database-backed sessions.
+Applies to the tag v6.1.1 (0e7b46ee972c1b52487839b6c29d416e1c4fdd9c) and to nothing else. Drop it when upstream releases a version that contains the commit.
+
+diff --git a/src/backend/impress/settings.py b/src/backend/impress/settings.py
+index 64d48590c..56c802835 100755
+--- a/src/backend/impress/settings.py
++++ b/src/backend/impress/settings.py
+@@ -739,7 +739,14 @@ class Base(Configuration):
+     )
+ 
+     # Session
+-    SESSION_ENGINE = "django.contrib.sessions.backends.cache"
++    # Use "django.contrib.sessions.backends.cached_db" to support OIDC back-channel logout,
++    # it requires database backed sessions to find the session to end.
++    SESSION_ENGINE = values.Value(
++        "django.contrib.sessions.backends.cache",
++        environ_name="SESSION_ENGINE",
++        environ_prefix=None,
++    )
++
+     SESSION_CACHE_ALIAS = "default"
+     SESSION_COOKIE_AGE = values.PositiveIntegerValue(
+         default=60 * 60 * 12, environ_name="SESSION_COOKIE_AGE", environ_prefix=None

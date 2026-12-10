@@ -1,0 +1,112 @@
+# STARTX only (lsn-startx-context ADR-0015, ADR-0017, WP-0013 C1): publish a Docs backend image on quay.io/startx_lsn/docs-backend.
+# Upstream v6.1.1 hard-codes the cache session engine, which the OIDC back-channel logout cannot use (it needs database sessions). The fix is in upstream
+# main only (55686336). This image is the released v6.1.1 with that one setting patched in: the source is the upstream tag (by commit, not by name), the
+# patch is stored in the fork (.github/startx/docs-backend/), nothing is fetched from a moving ref. Only the backend is rebuilt; the frontend, y-provider and
+# yhub stay on the upstream v6.1.1 images (ADR-0015). linux/amd64 only. The image is the `backend-production` target of the Dockerfile, as upstream publishes
+# it. Drop this workflow and the patch when upstream releases a version with the setting. Never proposed upstream.
+name: STARTX Docs backend to Quay
+run-name: STARTX Docs backend to Quay
+
+on:
+  push:
+    branches: [devel]
+    paths:
+      - .github/startx/docs-backend/**
+      - .github/workflows/startx-docs-backend-quay.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # v6.1.1 of suitenumerique/docs, as a commit: a tag can be moved, a commit cannot
+  UPSTREAM_REPOSITORY: suitenumerique/docs
+  UPSTREAM_VERSION: 6.1.1
+  UPSTREAM_COMMIT: 0e7b46ee972c1b52487839b6c29d416e1c4fdd9c
+
+concurrency:
+  group: startx-docs-backend-quay
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'startxfr/lsn-docs'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the fork (the patch)
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          path: fork
+
+      - name: Checkout upstream v6.1.1 (read only)
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          repository: ${{ env.UPSTREAM_REPOSITORY }}
+          ref: ${{ env.UPSTREAM_COMMIT }}
+          path: upstream
+          persist-credentials: false
+
+      - name: Patch
+        run: |
+          set -eu
+          cd upstream
+          test "$(git rev-parse HEAD)" = "$UPSTREAM_COMMIT"
+          for p in ../fork/.github/startx/docs-backend/*.patch; do
+            git apply --check "$p"
+            git apply "$p"
+            echo "applied $(basename "$p")"
+          done
+          git diff --stat
+
+      - name: Version
+        id: ver
+        run: |
+          # ADR-0017: <upstream version>-startx.<run number>, the run number only grows (it counts the runs of this workflow).
+          echo "version=${UPSTREAM_VERSION}-startx.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+
+      - name: Build the backend
+        run: |
+          cd upstream
+          docker build --target backend-production -f Dockerfile \
+            --build-arg DOCKER_USER=1001:127 \
+            --label "org.opencontainers.image.source=https://github.com/startxfr/lsn-docs" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --label "org.opencontainers.image.version=${{ steps.ver.outputs.version }}" \
+            --label "fr.startx.lsn.base=${UPSTREAM_REPOSITORY}@${UPSTREAM_COMMIT}" \
+            -t "docs-backend:${{ steps.ver.outputs.version }}" .
+
+      - name: Check that the engine is read from the environment
+        run: |
+          set -eu
+          img="docs-backend:${{ steps.ver.outputs.version }}"
+          want=django.contrib.sessions.backends.cached_db
+          # the Build configuration (the one the Dockerfile runs compilemessages with) needs no database nor secret
+          got="$(docker run --rm --entrypoint "" -e DJANGO_SETTINGS_MODULE=impress.settings -e DJANGO_CONFIGURATION=Build -e SESSION_ENGINE="$want" "$img" \
+            python -c "import configurations; configurations.setup(); from django.conf import settings; print(settings.SESSION_ENGINE)" 2>/dev/null || true)"
+          echo "SESSION_ENGINE with the environment set: ${got}"
+          [ "$got" = "$want" ] || { echo "the image does not read SESSION_ENGINE" >&2; exit 1; }
+
+      - name: Push to Quay
+        env:
+          QUAY_USERNAME: ${{ vars.QUAY_USERNAME }}
+          QUAY_NAMESPACE: ${{ vars.QUAY_NAMESPACE }}
+          QUAY_PASSWORD: ${{ secrets.QUAY_PASSWORD }}
+        run: |
+          ref="quay.io/${QUAY_NAMESPACE}/docs-backend:${{ steps.ver.outputs.version }}"
+          printf '%s' "$QUAY_PASSWORD" | docker login quay.io -u "$QUAY_USERNAME" --password-stdin
+          docker tag "docs-backend:${{ steps.ver.outputs.version }}" "$ref"
+          docker push "$ref" 2>&1 | tee push.log
+          digest="$(sed -n 's/^.*digest: \(sha256:[0-9a-f]*\).*$/\1/p' push.log | tail -1)"
+          [ -n "$digest" ] || { echo "no digest: the push did not complete" >&2; exit 1; }
+          {
+            echo "### Docs backend image published"
+            echo "- \`quay.io/${QUAY_NAMESPACE}/docs-backend:${{ steps.ver.outputs.version }}\`"
+            echo "- digest \`${digest}\`"
+            echo "- base \`${UPSTREAM_REPOSITORY}@${UPSTREAM_COMMIT}\` (v${UPSTREAM_VERSION}) plus the patches of \`.github/startx/docs-backend/\`"
+            echo "- from \`${GITHUB_SHA}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          docker logout quay.io
