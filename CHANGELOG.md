@@ -8,6 +8,8 @@ and this project adheres to
 
 ### Added
 
+- ✨(backend) add the file-scanner malware webhook endpoint
+- 🔧(backend) make the malware reschedule delay configurable
 - ✨(helm) add an `openshift` flag: Routes in place of Ingresses, user and group IDs left to the SCC
 - ✨(helm) serve `/media/` through an in-chart nginx proxy (`mediaProxy`) instead of ingress-nginx annotations
 - ✨(helm) give yhub and y-provider an in-cluster door to the backend (`mediaProxy.internal`)

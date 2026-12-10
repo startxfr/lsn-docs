@@ -78,6 +78,12 @@ urlpatterns = [
                     "user-reconciliations/<str:user_type>/<uuid:confirmation_id>/",
                     viewsets.ReconciliationConfirmView.as_view(),
                 ),
+                # Verdicts of the file-scanner malware backend (404 unless it is the
+                # active backend): the signature checks stay in django-lasuite.
+                path(
+                    "webhooks/malware/",
+                    include("lasuite.malware_detection.urls"),
+                ),
             ]
         ),
     ),

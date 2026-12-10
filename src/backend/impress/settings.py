@@ -1230,6 +1230,14 @@ class Base(Configuration):
             environ_prefix=None,
         ),
     }
+    # Days before the reschedule_processing_analysis command re-submits a stuck
+    # analysis. Accepts floats: with the file-scanner backend a lost webhook is
+    # only recovered by this command, so it needs a delay far below 3 days.
+    MALWARE_DETECTION_RESCHEDULE_PROCESSING_ANALYSIS_DAYS = values.FloatValue(
+        3,
+        environ_name="MALWARE_DETECTION_RESCHEDULE_PROCESSING_ANALYSIS_DAYS",
+        environ_prefix=None,
+    )
 
     API_USERS_LIST_LIMIT = values.PositiveIntegerValue(
         default=5,
