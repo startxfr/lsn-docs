@@ -1,0 +1,124 @@
+STARTX patch for the Docs backend image of v6.1.1 (lsn-startx-context ADR-0015, ADR-0017, WP-0008, v0.8 FileScanner).
+
+Content: the backend part of the STARTX commits ef59591f2 and e8af356e2 of this fork (devel), which the image of v6.1.1 does not contain:
+  - core/urls.py: mounts the django-lasuite malware detection webhook (webhooks/malware/), the route the file scanner calls back.
+    Modelled on upstream suitenumerique/drive PR 818; django-lasuite 1.2.0 (pinned by v6.1.1) already has the FileScannerBackend.
+  - core/malware_detection.py: a PARTIAL scan result is logged and the attachment is removed as for an unsafe one.
+  - impress/settings.py: MALWARE_DETECTION_RESCHEDULE_PROCESSING_ANALYSIS_DAYS, and SECURE_REDIRECT_EXEMPT read from the environment
+    (added to the built-in exemptions, never replacing them), so the plain-http callback of the scanner is not redirected to https.
+The chart (src/helm/impress) sets these only when malwareDetection.fileScanner is enabled. The tests are in src/backend/core/tests/test_api_malware_webhook.py of devel;
+they pass on v6.1.1 with patches 0001 and this one applied (checked 2026-12-10, 14 passed).
+Applies after 0001 on the tag v6.1.1 (0e7b46ee972c1b52487839b6c29d416e1c4fdd9c). Drop it when upstream releases a version that contains the webhook route and the setting.
+
+diff --git a/src/backend/core/malware_detection.py b/src/backend/core/malware_detection.py
+index e126fed1f..c537be3a3 100644
+--- a/src/backend/core/malware_detection.py
++++ b/src/backend/core/malware_detection.py
+@@ -37,12 +37,22 @@ def malware_detection_callback(file_path, status, error_info, **kwargs):
+         return
+ 
+     document_id = kwargs.get("document_id")
+-    security_logger.warning(
+-        "File %s for document %s is infected with malware. Error info: %s",
+-        file_path,
+-        document_id,
+-        error_info,
+-    )
++    if status == ReportStatus.PARTIAL:
++        # No malware found, but the scanner could not read the whole file
++        # (password-protected archive, scan limits): blocked like an unsafe file.
++        security_logger.warning(
++            "File %s for document %s could not be fully scanned. Error info: %s",
++            file_path,
++            document_id,
++            error_info,
++        )
++    else:
++        security_logger.warning(
++            "File %s for document %s is infected with malware. Error info: %s",
++            file_path,
++            document_id,
++            error_info,
++        )
+ 
+     # Remove the file from the document and change the status to unsafe
+     document = Document.objects.get(pk=document_id)
+diff --git a/src/backend/core/urls.py b/src/backend/core/urls.py
+index cdcf8f94c..64d13cd4b 100644
+--- a/src/backend/core/urls.py
++++ b/src/backend/core/urls.py
+@@ -78,6 +78,12 @@ urlpatterns = [
+                     "user-reconciliations/<str:user_type>/<uuid:confirmation_id>/",
+                     viewsets.ReconciliationConfirmView.as_view(),
+                 ),
++                # Verdicts of the file-scanner malware backend (404 unless it is the
++                # active backend): the signature checks stay in django-lasuite.
++                path(
++                    "webhooks/malware/",
++                    include("lasuite.malware_detection.urls"),
++                ),
+             ]
+         ),
+     ),
+diff --git a/src/backend/impress/settings.py b/src/backend/impress/settings.py
+index 72a93c5ab..ae0eee9a1 100755
+--- a/src/backend/impress/settings.py
++++ b/src/backend/impress/settings.py
+@@ -80,6 +80,18 @@ class Base(Configuration):
+     # Django's default, made explicit because setup_prometheus_metrics may add
+     # to it in place: Production redefines it with the probes
+     SECURE_REDIRECT_EXEMPT = []
++    # More URLs served over plain http although SECURE_SSL_REDIRECT is on, as regexes
++    # matched against the path without its leading slash, comma separated in the
++    # environment variable SECURE_REDIRECT_EXEMPT. They come in addition to the
++    # probes and /metrics, never in place of them (post_setup adds them to
++    # SECURE_REDIRECT_EXEMPT). Empty by default. The Helm chart sets the file-scanner
++    # webhook when the scanner is on: the scanner calls it inside the cluster, signed,
++    # without the X-Forwarded-Proto header that marks a request as secure.
++    SECURE_REDIRECT_EXEMPT_EXTRA = values.ListValue(
++        [],
++        environ_name="SECURE_REDIRECT_EXEMPT",
++        environ_prefix=None,
++    )
+     SECRET_KEY = SecretFileValue(None)
+     SERVER_TO_SERVER_API_TOKENS = values.ListValue([])
+ 
+@@ -1230,6 +1242,14 @@ class Base(Configuration):
+             environ_prefix=None,
+         ),
+     }
++    # Days before the reschedule_processing_analysis command re-submits a stuck
++    # analysis. Accepts floats: with the file-scanner backend a lost webhook is
++    # only recovered by this command, so it needs a delay far below 3 days.
++    MALWARE_DETECTION_RESCHEDULE_PROCESSING_ANALYSIS_DAYS = values.FloatValue(
++        3,
++        environ_name="MALWARE_DETECTION_RESCHEDULE_PROCESSING_ANALYSIS_DAYS",
++        environ_prefix=None,
++    )
+ 
+     API_USERS_LIST_LIMIT = values.PositiveIntegerValue(
+         default=5,
+@@ -1517,6 +1537,14 @@ class Base(Configuration):
+         ):
+             cls.SECURE_REDIRECT_EXEMPT.append(metrics_pattern)
+ 
++    @classmethod
++    def add_redirect_exemptions(cls):
++        """Add the exemptions of the environment to the built-in ones."""
++        # in place, like setup_prometheus_metrics: a reassignment would go unseen
++        for pattern in cls.SECURE_REDIRECT_EXEMPT_EXTRA:
++            if pattern not in cls.SECURE_REDIRECT_EXEMPT:
++                cls.SECURE_REDIRECT_EXEMPT.append(pattern)
++
+     @classmethod
+     def post_setup(cls):
+         """Post setup configuration.
+@@ -1525,6 +1553,8 @@ class Base(Configuration):
+         """
+         super().post_setup()
+ 
++        cls.add_redirect_exemptions()
++
+         # The SENTRY_DSN setting should be available to activate sentry for an environment
+         if cls.SENTRY_DSN is not None:
+             sentry_sdk.init(

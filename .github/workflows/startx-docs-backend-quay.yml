@@ -1,7 +1,8 @@
 # STARTX only (lsn-startx-context ADR-0015, ADR-0017, WP-0013 C1): publish a Docs backend image on quay.io/startx_lsn/docs-backend.
 # Upstream v6.1.1 hard-codes the cache session engine, which the OIDC back-channel logout cannot use (it needs database sessions). The fix is in upstream
 # main only (55686336). This image is the released v6.1.1 with that one setting patched in: the source is the upstream tag (by commit, not by name), the
-# patch is stored in the fork (.github/startx/docs-backend/), nothing is fetched from a moving ref. Only the backend is rebuilt; the frontend, y-provider and
+# patches are stored in the fork (.github/startx/docs-backend/), nothing is fetched from a moving ref. Patch 0002 adds the file-scanner webhook route and the
+# SECURE_REDIRECT_EXEMPT setting (v0.8). Only the backend is rebuilt; the frontend, y-provider and
 # yhub stay on the upstream v6.1.1 images (ADR-0015). linux/amd64 only. The image is the `backend-production` target of the Dockerfile, as upstream publishes
 # it. Drop this workflow and the patch when upstream releases a version with the setting. Never proposed upstream.
 name: STARTX Docs backend to Quay
@@ -89,6 +90,22 @@ jobs:
             python -c "import configurations; configurations.setup(); from django.conf import settings; print(settings.SESSION_ENGINE)" 2>/dev/null || true)"
           echo "SESSION_ENGINE with the environment set: ${got}"
           [ "$got" = "$want" ] || { echo "the image does not read SESSION_ENGINE" >&2; exit 1; }
+
+      - name: Check the file-scanner webhook route and the redirect exemption
+        run: |
+          set -eu
+          img="docs-backend:${{ steps.ver.outputs.version }}"
+          docker run --rm -i --entrypoint "" -e DJANGO_SETTINGS_MODULE=impress.settings -e DJANGO_CONFIGURATION=Build \
+            -e SECURE_REDIRECT_EXEMPT='^api/v1\.0/webhooks/malware/' "$img" python - <<'PY'
+          import importlib.util
+          import configurations
+          configurations.setup()
+          from django.conf import settings
+          assert r"^api/v1\.0/webhooks/malware/" in settings.SECURE_REDIRECT_EXEMPT, "SECURE_REDIRECT_EXEMPT is not read from the environment"
+          src = open(importlib.util.find_spec("core.urls").origin).read()
+          assert "malware_detection.urls" in src, "the malware webhook route is missing"
+          print("webhook route and redirect exemption present")
+          PY
 
       - name: Push to Quay
         env:
