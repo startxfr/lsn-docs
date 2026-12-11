@@ -2,7 +2,7 @@
 # Upstream v6.1.1 hard-codes the cache session engine, which the OIDC back-channel logout cannot use (it needs database sessions). The fix is in upstream
 # main only (55686336). This image is the released v6.1.1 with that one setting patched in: the source is the upstream tag (by commit, not by name), the
 # patches are stored in the fork (.github/startx/docs-backend/), nothing is fetched from a moving ref. Patch 0002 adds the file-scanner webhook route and the
-# SECURE_REDIRECT_EXEMPT setting (v0.8). Only the backend is rebuilt; the frontend, y-provider and
+# SECURE_REDIRECT_EXEMPT setting (v0.8). Patch 0003 keeps an attachment when the scan gives no verdict, and adds the rescan_unknown_attachments command. Only the backend is rebuilt; the frontend, y-provider and
 # yhub stay on the upstream v6.1.1 images (ADR-0015). linux/amd64 only. The image is the `backend-production` target of the Dockerfile, as upstream publishes
 # it. Drop this workflow and the patch when upstream releases a version with the setting. Never proposed upstream.
 name: STARTX Docs backend to Quay
@@ -105,6 +105,22 @@ jobs:
           src = open(importlib.util.find_spec("core.urls").origin).read()
           assert "malware_detection.urls" in src, "the malware webhook route is missing"
           print("webhook route and redirect exemption present")
+          PY
+
+      - name: Check that a scan with no verdict keeps the attachment
+        run: |
+          set -eu
+          img="docs-backend:${{ steps.ver.outputs.version }}"
+          # An UNKNOWN verdict must return before any database or storage access: any other status looks the document up, which fails here (no database).
+          docker run --rm -i --entrypoint "" -e DJANGO_SETTINGS_MODULE=impress.settings -e DJANGO_CONFIGURATION=Build "$img" python - <<'PY'
+          import importlib.util
+          import configurations
+          configurations.setup()
+          from lasuite.malware_detection.enums import ReportStatus
+          from core.malware_detection import malware_detection_callback
+          assert malware_detection_callback("attachments/x.png", ReportStatus.UNKNOWN, {"error_code": 9100}, document_id="none") is None
+          assert importlib.util.find_spec("core.management.commands.rescan_unknown_attachments"), "the rescan command is missing"
+          print("an UNKNOWN verdict keeps the attachment; the rescan command is present")
           PY
 
       - name: Push to Quay

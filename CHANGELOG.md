@@ -41,6 +41,7 @@ and this project adheres to
 
 ### Fixed
 
+- 🐛(backend) keep an attachment when the malware scan gives no verdict (scanner unreachable, worker failure) instead of deleting it: it stays unavailable and the error is logged
 - 🐛(frontend) identify posthog users before reading feature flags
 - 🐛(frontend) show the role given by an inherited link in the doc header #3054
 - 🐛(backend) enforce essential claims under setting django-lasuite reads
