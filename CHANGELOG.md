@@ -31,6 +31,8 @@ and this project adheres to
 - ✨(backend) allow ordering favorites endpoint #3076
 - ✨(frontend) allow sorting the starred documents list #3076
 - ✨(backend) merge the duplicates when migrating the users to accounts #3105
+- ✨(backend) add posthog_alias_emails to merge the PostHog persons by 
+  email #3114
 
 ### Changed
 
@@ -61,6 +63,7 @@ and this project adheres to
 - 🔒️(backend) refuse the attachments of a deleted doc to non-owners #3123
 - 🐛(frontend) serve the header animation wasm from our own origin #3117
 - 🐛(helm) keep the name of a CronJob within 52 characters, with a hash of the full name when it is longer
+- 🐛(backend) send PostHog events under the user id like the frontend #3114
 
 ## [v6.1.1] - 2026-11-24
 
